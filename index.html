@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared Canvas: what changes when agents use what their peers tell them</title>
+<meta name="description" content="Sixteen agents, each seeing a small part of one canvas, paint a waterside scene together. Watch what happens when they count what their neighbours tell them, and when they do not.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <p class="kicker">Shared Canvas</p>
+  <h1>Sixteen agents, one picture, and the question of whether to listen</h1>
+  <p class="lede">Each agent sees only a small square of the canvas and can talk only to its neighbours. Every agent hears the same kind of messages in every scenario below. The only thing that changes is how much weight it gives them.</p>
+</header>
+
+<main>
+<section class="controls" aria-label="Playback">
+  <div class="row">
+    <button id="play" class="primary" aria-pressed="false">Play</button>
+    <button id="restart">Restart</button>
+    <label class="speed">Speed
+      <select id="speed">
+        <option value="6">Slow</option>
+        <option value="16" selected>Normal</option>
+        <option value="48">Fast</option>
+      </select>
+    </label>
+    <label class="draw">Starting leanings
+      <select id="draw"></select>
+    </label>
+    <span id="clock" class="clock" aria-live="off"></span>
+  </div>
+  <input id="scrub" type="range" min="0" max="256" value="0" step="1" aria-label="Position in the run">
+</section>
+
+<section aria-labelledby="h-compare">
+  <h2 id="h-compare">Four scenarios, the same starting point</h2>
+  <p class="note">All four play in step. Choose one to see its agents' beliefs and messages below.</p>
+  <div id="cards" class="cards"></div>
+</section>
+
+<section class="detail" aria-labelledby="h-detail">
+  <h2 id="h-detail">Inside one scenario</h2>
+  <p id="detail-summary" class="note"></p>
+  <div class="detail-grid">
+    <figure class="stage">
+      <div class="stage-wrap">
+        <canvas id="big" width="640" height="640" aria-label="The shared canvas of the chosen scenario"></canvas>
+        <canvas id="overlay" width="640" height="640" aria-hidden="true"></canvas>
+      </div>
+      <figcaption>
+        The square outline is what the acting agent can see and reach. Lines show a message reaching its neighbours.
+        Ticks at the left edge mark the three shore heights the agents choose between.
+      </figcaption>
+    </figure>
+    <div class="side">
+      <h3>What each agent believes</h3>
+      <p class="note small">One box per agent, placed where the agent stands. Three bars: how strongly it favours each shore height.</p>
+      <div id="legend" class="legend"></div>
+      <div id="beliefs" class="beliefs"></div>
+      <h3>Agents favouring the same shore</h3>
+      <canvas id="chart" width="560" height="200" aria-label="Share of agents favouring the same shore height, by round, for the four scenarios"></canvas>
+      <h3>Messages</h3>
+      <ol id="ticker" class="ticker" aria-live="off"></ol>
+    </div>
+  </div>
+</section>
+
+<section class="how" aria-labelledby="h-how">
+  <h2 id="h-how">How it works</h2>
+  <div class="how-grid">
+    <article>
+      <h3>The canvas</h3>
+      <p>64 by 64 cells and 16 colours. Sixteen agents stand on a four-by-four grid. An agent sees and can paint 8 cells in each direction, and a message reaches agents within 16 cells. Turns are equal: 16 rounds, up to 16 cells an action.</p>
+    </article>
+    <article>
+      <h3>The agents</h3>
+      <p>The picture is a waterside scene, and the shore can sit at one of three heights. Each agent starts with its own leaning toward one of them. It tells its neighbours its leaning, passes on leanings it has heard, and says when it has painted a sun.</p>
+    </article>
+    <article>
+      <h3>The belief</h3>
+      <p>An agent's belief is a set of numbers kept outside any language model. Each peer's leaning is counted once, however often it is repeated. The belief then moves toward what the counted evidence supports, at a set pace.</p>
+    </article>
+    <article>
+      <h3>The four scenarios</h3>
+      <p><strong>Not counted</strong>: messages arrive and are given no weight. <strong>Counted</strong>: full weight. <strong>Partly counted</strong>: half weight, so an agent holds harder to its own leaning. <strong>Slow to move</strong>: full weight, but the belief approaches it four times more slowly.</p>
+    </article>
+  </div>
+  <p class="caveat"><strong>These are illustrations, not experimental results.</strong> The agents here follow a fixed rule and read each other's messages without error; no language model is involved. The three shore heights and the half weight were chosen for the demonstration. The experiment these scenarios illustrate, with agents that read messages through a language model, has not yet been run.</p>
+</section>
+</main>
+
+<footer>
+  <p>Shared Canvas demonstration. Runs are generated by the project's own canvas program and replayed here as recorded.</p>
+</footer>
+
+<script src="scenarios.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
