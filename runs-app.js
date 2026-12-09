@@ -13,6 +13,12 @@
 
   /* The comparisons offered, each a pair of groups, what to look for, and what was predicted before the runs. */
   const PAIRS = [
+    { ids: ["counted", "told-to-use"], name: "Same task, two kinds of agent: use what neighbours say",
+      look: "Both groups have the same canvas, the same divided start, the same language model and the same task, and both are to use what their neighbours say. On the left, Bayesian agents: code keeps each agent's belief and counts each report. On the right, prompted agents: one instruction, and the language model does the rest. Watch the line under each canvas, which says whether the group has one picture, and notice what you can see on each side: belief and what was counted on the left, only paint and words on the right.",
+      predicted: "Predicted beforehand for the Bayesian group: it settles on the high shore, which two agents saw against one. For the prompted group no direction was predicted: whether it settles at all, and on which shore, was the open question." },
+    { ids: ["not-counted", "told-to-disregard"], name: "Same task, two kinds of agent: do not use what neighbours say",
+      look: "The same task again, with both groups set not to use what neighbours say. On the left, Bayesian agents read every message and their code gives it no weight; the record shows each one read and not counted. On the right, prompted agents are told in one sentence to disregard the messages; nothing records whether they did. Watch whether either group comes to one picture without using its neighbours, and whether the two stay divided in the same way.",
+      predicted: "Predicted beforehand for the Bayesian group: it stays split, with both shores still on the canvas at the end. For the prompted group: it does not differ reliably from the prompted group told to use messages." },
     { ids: ["counted", "not-counted"], name: "Does counting what neighbours say matter?",
       look: "Both groups are Bayesian agents and hear the same kind of messages. On the left each report moves the listener's belief; on the right it is read and given no weight. Watch the belief bar: does the left group come to one shore while the right group stays divided?",
       predicted: "Predicted beforehand: the counting group settles on the high shore, which two agents saw against one; the group that does not count stays split, with both shores still on the canvas at the end." },
@@ -22,9 +28,6 @@
     { ids: ["told-to-use", "told-to-disregard"], name: "Does one sentence of instruction do the same job?",
       look: "Both groups are prompted agents. The only difference is one sentence: take what the other painters say into account, or disregard it. There is no belief bar, because nothing outside the language model holds one. Watch the paint: do the two groups behave differently at all?",
       predicted: "Predicted beforehand: the two prompted groups do not differ reliably in the shore they take or in when they settle." },
-    { ids: ["counted", "told-to-use"], name: "Belief in code or belief in the prompt?",
-      look: "Bayesian agents that count messages, beside prompted agents told to use them. Watch what you can and cannot see: on the left, each agent's belief and what it counted; on the right, only paint and words. Then compare the paint.",
-      predicted: "Predicted beforehand for the Bayesian group: it settles on the high shore. For the prompted group no direction was predicted: whether it follows the two agents that saw the high shore or the one that more neighbours hear is the open question." },
   ].filter((p) => p.ids.every((id) => id in byId));
 
   let pair = 0;
