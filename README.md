@@ -1,11 +1,10 @@
-# Shared Canvas demonstration site
+# Shared Canvas site
 
-A static page that replays recorded demonstration runs: sixteen agents, each seeing a small part of one canvas, paint a waterside scene together under four ways of weighing what their neighbours tell them.
+A static site that replays recorded runs: sixteen agents, each seeing a small part of one canvas, paint a waterside scene together.
 
-The runs are illustrations, not experimental results. The agents follow a fixed rule and read each other's messages without error; no language model is involved.
-
-- `index.html`, `style.css`, `app.js`: the page.
-- `scenarios.js`: the recorded runs, written by the project's canvas program. Do not edit by hand.
+- `index.html`, `runs-app.js`, `runs.js`: runs of the language-model agents, replayed action by action from the runs' own logs. They are test runs of single groups on provisional settings, not results. `runs.js` is written by the project's export; do not edit by hand.
+- `demo.html`, `app.js`, `scenarios.js`: the earlier demonstration scenarios. Their agents follow a fixed rule and read each other's messages without error; no language model is involved. They are illustrations, not results.
+- `style.css`: both pages.
 
 To view locally:
 

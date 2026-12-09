@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shared Canvas: what changes when agents use what their peers tell them</title>
-<meta name="description" content="Sixteen agents, each seeing a small part of one canvas, paint a waterside scene together. Watch what happens when they count what their neighbours tell them, and when they do not.">
+<title>Shared Canvas: sixteen agents paint one picture</title>
+<meta name="description" content="Recorded runs of sixteen language-model agents, each seeing a small part of one canvas, painting a waterside scene together. Watch them paint, move and talk, action by action.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <p class="kicker">Shared Canvas</p>
-  <h1>Sixteen agents, one picture, and the question of whether to listen</h1>
-  <p class="lede">Each agent sees only a small square of the canvas and can talk only to its neighbours. Every agent hears the same kind of messages in every scenario below. The only thing that changes is how much weight it gives them.</p>
+  <h1>Sixteen agents, one picture: the recorded runs</h1>
+  <p class="lede">Each agent sees only a small square of the canvas and can talk only to its neighbours. Below, five groups of agents paint the same scene, replayed action by action from their logs. The groups differ in how an agent treats what its neighbours tell it.</p>
+  <p class="caveat"><strong>These are test runs, not results.</strong> Each is a single group, run to check that the program, its logs and its measures hold up. Several settings are still provisional. Nothing here supports a conclusion about which kind of agent does better.</p>
+  <p id="updated" class="updated"></p>
 </header>
 
 <main>
@@ -21,13 +23,10 @@
     <button id="restart">Restart</button>
     <label class="speed">Speed
       <select id="speed">
-        <option value="6">Slow</option>
-        <option value="16" selected>Normal</option>
-        <option value="48">Fast</option>
+        <option value="3">Slow</option>
+        <option value="8" selected>Normal</option>
+        <option value="32">Fast</option>
       </select>
-    </label>
-    <label class="draw">Starting leanings
-      <select id="draw"></select>
     </label>
     <span id="clock" class="clock" aria-live="off"></span>
   </div>
@@ -35,32 +34,34 @@
 </section>
 
 <section aria-labelledby="h-compare">
-  <h2 id="h-compare">Four scenarios, the same starting point</h2>
-  <p class="note">All four play in step. Choose one to see its agents' beliefs and messages below.</p>
-  <div id="cards" class="cards"></div>
+  <h2 id="h-compare">Five groups, the same task</h2>
+  <p class="note">All five play in step. Choose one to see its agents, beliefs and messages below. A run that is still going plays as far as it has been recorded.</p>
+  <div id="cards" class="cards five"></div>
 </section>
 
 <section class="detail" aria-labelledby="h-detail">
-  <h2 id="h-detail">Inside one scenario</h2>
+  <h2 id="h-detail">Inside one group</h2>
   <p id="detail-summary" class="note"></p>
   <div class="detail-grid">
     <figure class="stage">
       <div class="stage-wrap">
-        <canvas id="big" width="640" height="640" aria-label="The shared canvas of the chosen scenario"></canvas>
+        <canvas id="big" width="640" height="640" aria-label="The shared canvas of the chosen group"></canvas>
         <canvas id="overlay" width="640" height="640" aria-hidden="true"></canvas>
       </div>
       <figcaption>
-        The square outline is what the acting agent can see and reach. Lines show a message reaching its neighbours.
-        Ticks at the left edge mark the three shore heights the agents choose between.
+        Dots are the agents, where they stand now. The square outline is what the acting agent can see and reach.
+        Lines show a message reaching its neighbours. Ticks at the left edge mark the three shore heights the agents choose between.
       </figcaption>
     </figure>
     <div class="side">
-      <h3>What each agent believes</h3>
-      <p class="note small">One box per agent, placed where the agent stands. Three bars: how strongly it favours each shore height.</p>
+      <h3>The agent acting now</h3>
+      <div id="acting" class="acting" aria-live="off"></div>
+      <h3 id="h-beliefs">What each agent believes</h3>
+      <p id="beliefs-note" class="note small"></p>
       <div id="legend" class="legend"></div>
       <div id="beliefs" class="beliefs"></div>
-      <h3>Agents favouring the same shore</h3>
-      <canvas id="chart" width="560" height="200" aria-label="Share of agents favouring the same shore height, by round, for the four scenarios"></canvas>
+      <h3>Painted cells that fit one layout</h3>
+      <canvas id="chart" width="560" height="200" aria-label="Share of painted cells that fit the best-fitting layout, by round, for the five groups"></canvas>
       <h3>Messages</h3>
       <ol id="ticker" class="ticker" aria-live="off"></ol>
     </div>
@@ -72,30 +73,30 @@
   <div class="how-grid">
     <article>
       <h3>The canvas</h3>
-      <p>64 by 64 cells and 16 colours. Sixteen agents stand on a four-by-four grid. An agent sees and can paint 8 cells in each direction, and a message reaches agents within 16 cells. Turns are equal: 16 rounds, up to 16 cells an action.</p>
+      <p>64 by 64 cells and 16 colours. Sixteen agents start on a four-by-four grid. An agent sees and can paint 8 cells in each direction, and a message reaches agents within 16 cells. Each turn an agent may paint up to 16 cells, send one message and move one cell. There are 16 rounds.</p>
     </article>
     <article>
-      <h3>The agents</h3>
-      <p>The picture is a waterside scene, and the shore can sit at one of three heights. Each agent starts with its own leaning toward one of them. It tells its neighbours its leaning, passes on leanings it has heard, and says when it has painted a sun.</p>
+      <h3>The task</h3>
+      <p>A waterside scene: grass, sand and water in bands, and exactly one sun. The shore can sit at one of three heights, and no height is the right one beforehand. The group has to end with one picture.</p>
     </article>
     <article>
-      <h3>The belief</h3>
-      <p>An agent's belief is a set of numbers kept outside any language model. Each peer's leaning is counted once, however often it is repeated. The belief then moves toward what the counted evidence supports, at a set pace.</p>
+      <h3>Bayesian agents</h3>
+      <p>A language model reads the messages and chooses the cells. The agent's belief about the layout is kept as numbers in code: each painter's reported work counts once, and the belief moves toward what the counted evidence supports at a set pace. The three groups differ only in the weight given to what neighbours report: full, half or none.</p>
     </article>
     <article>
-      <h3>The four scenarios</h3>
-      <p><strong>Not counted</strong>: messages arrive and are given no weight. <strong>Counted</strong>: full weight. <strong>Partly counted</strong>: half weight, so an agent holds harder to its own leaning. <strong>Slow to move</strong>: full weight, but the belief approaches it four times more slowly.</p>
+      <h3>Prompted agents</h3>
+      <p>One language-model call a turn decides what to paint, what to say and whether to move. No belief is kept outside the model. The two groups differ by one sentence of instruction: use what the other painters say, or disregard it.</p>
     </article>
   </div>
-  <p class="caveat"><strong>These are illustrations, not experimental results.</strong> The agents here follow a fixed rule and read each other's messages without error; no language model is involved. The three shore heights and the half weight were chosen for the demonstration. The experiment these scenarios illustrate, with agents that read messages through a language model, has not yet been run.</p>
+  <p class="caveat">A turn fails, and nothing is painted, when the model's reply cannot be used or breaks the canvas's rules, for example by listing more than 16 cells or a cell out of reach. Failed turns are shown and counted. The earlier <a href="demo.html">demonstration scenarios</a>, with rule-following agents and no language model, are kept on their own page.</p>
 </section>
 </main>
 
 <footer>
-  <p>Shared Canvas demonstration. Runs are generated by the project's own canvas program and replayed here as recorded.</p>
+  <p>Shared Canvas. Every cell, move, message and belief shown is replayed from the runs' own logs.</p>
 </footer>
 
-<script src="scenarios.js"></script>
-<script src="app.js"></script>
+<script src="runs.js"></script>
+<script src="runs-app.js"></script>
 </body>
 </html>
