@@ -172,6 +172,7 @@
                : `<div class="split unseen">cannot be observed: the belief is inside the language model</div>`) + `</div>` +
         `<div class="stats four"><div><b data-k="left">–</b>seeded cells left, high / low</div><div><b data-k="repainted">–</b>cells painted over</div>` +
         `<div><b data-k="suns">–</b>suns</div><div><b data-k="failed">0</b>failed turns</div></div>` +
+        `<p class="verdict" data-k="verdict"></p>` +
         `<p class="progress" data-k="progress"></p>`;
       b.addEventListener("click", () => { chosen = i; pick(); draw(true); overlay(performance.now()); });
       cards.appendChild(b);
@@ -381,6 +382,18 @@
       q("repainted").textContent = r ? r.repainted : "–";
       q("suns").textContent = r ? r.suns : "–";
       q("failed").textContent = state.failed;
+      // One picture: one best-fitting shore, exactly one sun, no seeded cell left that this shore does not have,
+      // and it stays so to the last round recorded. Both are the run's own recorded measures.
+      const v = q("verdict"), from = run.resolved_from;
+      if (!r) { v.textContent = "No full round yet"; v.className = "verdict"; }
+      else if (from !== null && done >= from) { v.textContent = `One picture from round ${from}`; v.className = "verdict yes"; }
+      else {
+        const why = [];
+        if (r.against) why.push(`${r.against} seeded cell${r.against === 1 ? "" : "s"} contradict it`);
+        if (r.suns !== 1) why.push(`${r.suns} suns`);
+        v.textContent = `Not one picture after round ${done}` + (why.length ? `: ${why.join(", ")}` : "");
+        v.className = "verdict no";
+      }
       card.classList.toggle("waiting", step > run.steps.length);
       q("progress").textContent = `${run.rounds.length} round${run.rounds.length === 1 ? "" : "s"} recorded`;
     }

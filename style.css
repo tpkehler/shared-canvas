@@ -170,3 +170,11 @@ table.kinds thead th { border-top: 0; font-size: 15px; }
 table.kinds tbody th { width: 22%; font-weight: 600; }
 table.kinds td { color: var(--muted); width: 39%; }
 @media (max-width: 900px) { .watch-grid { grid-template-columns: 1fr; } .cards.two { grid-template-columns: 1fr; } }
+
+.verdict { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); text-align: left; }
+.verdict.yes { color: #1b7a3d; }
+.verdict.no { color: #a4480f; }
+@media (prefers-color-scheme: dark) {
+  .verdict.yes { color: #6fd08c; }
+  .verdict.no { color: #f0a368; }
+}
