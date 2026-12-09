@@ -143,3 +143,30 @@ a { color: var(--accent); }
 .agent .where { font-variant-numeric: tabular-nums; }
 @media (max-width: 1100px) { .cards.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .cards.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* the divided start: comparisons, meters and the table of the two kinds of agent */
+.watch-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.watch article { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px 10px; }
+.watch article p { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+.pairs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.pairs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.ask { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; max-width: 95ch; }
+.ask p { margin: 0; }
+.ask .predicted { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.legend.wide { margin: 18px 0 10px; }
+.legend i.none, .split i.none { background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--muted); }
+.cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.meter { margin-top: 10px; }
+.meter > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+.split { display: flex; height: 22px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.split i { font-style: normal; font-size: 12px; font-weight: 600; color: #fff; display: flex; align-items: center; justify-content: center; min-width: 0; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+.split.unseen { align-items: center; justify-content: center; font-size: 12px; color: var(--muted); border-style: dashed;
+  background: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in srgb, var(--ink) 6%, transparent) 8px 16px); }
+.acting .trace { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 13px; }
+.table-wrap { overflow-x: auto; }
+table.kinds { border-collapse: collapse; width: 100%; min-width: 640px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
+table.kinds th, table.kinds td { text-align: left; vertical-align: top; padding: 10px 14px; border-top: 1px solid var(--line); }
+table.kinds thead th { border-top: 0; font-size: 15px; }
+table.kinds tbody th { width: 22%; font-weight: 600; }
+table.kinds td { color: var(--muted); width: 39%; }
+@media (max-width: 900px) { .watch-grid { grid-template-columns: 1fr; } .cards.two { grid-template-columns: 1fr; } }

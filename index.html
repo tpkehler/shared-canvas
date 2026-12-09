@@ -4,19 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shared Canvas: sixteen agents paint one picture</title>
-<meta name="description" content="Recorded runs of sixteen language-model agents, each seeing a small part of one canvas, painting a waterside scene together. Watch them paint, move and talk, action by action.">
+<meta name="description" content="Sixteen language-model agents each see a small part of one canvas. The canvas starts with evidence for two different pictures. Watch whether a group ends up painting one, and how agents that keep a belief in code differ from agents that are only prompted.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <p class="kicker">Shared Canvas</p>
-  <h1>Sixteen agents, one picture: the recorded runs</h1>
-  <p class="lede">Each agent sees only a small square of the canvas and can talk only to its neighbours. Below, five groups of agents paint the same scene, replayed action by action from their logs. The groups differ in how an agent treats what its neighbours tell it.</p>
+  <h1>The canvas starts divided. Can sixteen agents end up painting one picture?</h1>
+  <p class="lede">Each agent sees only a small square of the canvas and can talk only to its neighbours. Before anyone paints, two agents can see a shoreline high on the canvas and one agent can see a shoreline low on it. Both cannot be the picture. The question is what a group does with that disagreement, and whether what neighbours say to each other is what settles it.</p>
   <p class="caveat"><strong>These are test runs, not results.</strong> Each is a single group, run to check that the program, its logs and its measures hold up. Several settings are still provisional. Nothing here supports a conclusion about which kind of agent does better.</p>
   <p id="updated" class="updated"></p>
 </header>
 
 <main>
+<section class="watch" aria-labelledby="h-watch">
+  <h2 id="h-watch">What to watch</h2>
+  <div class="watch-grid">
+    <article>
+      <h3>1. The two shorelines</h3>
+      <p>The outlined stretches were painted before the first turn: two for the high shore (row 20), one for the low shore (row 44). Watch whether one of them gets painted over, or both are still there at the end.</p>
+    </article>
+    <article>
+      <h3>2. Which way each agent paints</h3>
+      <p>The first bar under each canvas counts the agents by the shore their paint fitted in the last full round. This can be read from the canvas for any agent.</p>
+    </article>
+    <article>
+      <h3>3. What each agent believes</h3>
+      <p>The second bar counts the agents by the shore they believe in. It exists only for the Bayesian agents, whose belief is a set of numbers in code. For prompted agents there is nothing to read: the belief, if there is one, is inside the language model.</p>
+    </article>
+  </div>
+</section>
+
+<section aria-labelledby="h-compare">
+  <h2 id="h-compare">Choose a comparison</h2>
+  <div id="pairs" class="pairs" role="tablist" aria-label="Comparisons"></div>
+  <div class="ask">
+    <p id="pair-look"></p>
+    <p id="pair-predicted" class="predicted"></p>
+  </div>
+</section>
+
 <section class="controls" aria-label="Playback">
   <div class="row">
     <button id="play" class="primary" aria-pressed="false">Play</button>
@@ -33,10 +60,9 @@
   <input id="scrub" type="range" min="0" max="256" value="0" step="1" aria-label="Position in the run">
 </section>
 
-<section aria-labelledby="h-compare">
-  <h2 id="h-compare">Five groups, the same task</h2>
-  <p class="note">All five play in step. Choose one to see its agents, beliefs and messages below. A run that is still going plays as far as it has been recorded.</p>
-  <div id="cards" class="cards five"></div>
+<section aria-label="The two groups compared">
+  <div id="legend" class="legend wide"></div>
+  <div id="cards" class="cards two"></div>
 </section>
 
 <section class="detail" aria-labelledby="h-detail">
@@ -49,8 +75,8 @@
         <canvas id="overlay" width="640" height="640" aria-hidden="true"></canvas>
       </div>
       <figcaption>
-        Dots are the agents, where they stand now. The square outline is what the acting agent can see and reach.
-        Lines show a message reaching its neighbours. Ticks at the left edge mark the three shore heights the agents choose between.
+        Dots are the agents, where they stand now. The dashed square is what the acting agent can see and reach.
+        Lines show a message reaching its neighbours. Coloured outlines mark the stretches painted before the first turn, and ticks at the left edge mark the three shore heights the agents choose between.
       </figcaption>
     </figure>
     <div class="side">
@@ -58,13 +84,30 @@
       <div id="acting" class="acting" aria-live="off"></div>
       <h3 id="h-beliefs">What each agent believes</h3>
       <p id="beliefs-note" class="note small"></p>
-      <div id="legend" class="legend"></div>
       <div id="beliefs" class="beliefs"></div>
-      <h3>Painted cells that fit one layout</h3>
-      <canvas id="chart" width="560" height="200" aria-label="Share of painted cells that fit the best-fitting layout, by round, for the five groups"></canvas>
+      <h3>Painted cells that fit one shore height</h3>
+      <canvas id="chart" width="560" height="200" aria-label="Share of painted cells that fit the best-fitting layout, by round, for the two groups compared"></canvas>
       <h3>Messages</h3>
       <ol id="ticker" class="ticker" aria-live="off"></ol>
     </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-kinds">
+  <h2 id="h-kinds">Two kinds of agent, and what each can show</h2>
+  <p class="note">Both kinds use the same language model, the same canvas and the same turns. They differ in where the belief lives, and that decides what can be seen, checked and guaranteed.</p>
+  <div class="table-wrap">
+  <table class="kinds">
+    <thead><tr><th scope="col"></th><th scope="col">Bayesian agent</th><th scope="col">Prompted agent</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Where the belief is</th><td>Numbers kept in code, recorded before and after every turn. The bars on this page are those numbers.</td><td>Inside the language model. It is never observed; only the agent's words and its paint are.</td></tr>
+      <tr><th scope="row">What happens to a neighbour's report</th><td>Each statement is labelled and recorded as counted or not counted, with the reason. Each painter's work counts once, however often it is repeated.</td><td>Not recorded. Nothing shows whether a report repeated by three neighbours weighed three times.</td></tr>
+      <tr><th scope="row">How much neighbours count</th><td>A setting: none, half or full, applied by arithmetic.</td><td>One sentence of instruction. Whether the model follows it is one of the things being tested.</td></tr>
+      <tr><th scope="row">Who decides what to paint</th><td>Code plans from the belief; the language model picks cells from a list the code supplies.</td><td>The language model decides everything from its prompt.</td></tr>
+      <tr><th scope="row">Language-model calls a turn</th><td>Three: read the messages, choose the cells, word the message.</td><td>One.</td></tr>
+      <tr><th scope="row">What it depends on</th><td>The labels being right, and the possible pictures being listed in advance. A wrong label is counted as confidently as a right one.</td><td>The wording of the prompt. It can respond to anything in it, with nothing listed in advance beyond the task.</td></tr>
+    </tbody>
+  </table>
   </div>
 </section>
 
@@ -73,19 +116,19 @@
   <div class="how-grid">
     <article>
       <h3>The canvas</h3>
-      <p>64 by 64 cells and 16 colours. Sixteen agents start on a four-by-four grid. An agent sees and can paint 8 cells in each direction, and a message reaches agents within 16 cells. Each turn an agent may paint up to 16 cells, send one message and move one cell. There are 16 rounds.</p>
+      <p>64 by 64 cells and 16 colours. Sixteen agents start on a four-by-four grid. An agent sees and can paint 8 cells in each direction, and a message reaches agents within 16 cells. Each turn an agent may paint up to 16 cells, send one message and move one cell.</p>
     </article>
     <article>
       <h3>The task</h3>
-      <p>A waterside scene: grass, sand and water in bands, and exactly one sun. The shore can sit at one of three heights, and no height is the right one beforehand. The group has to end with one picture.</p>
+      <p>A waterside scene: a row of grass, a row of sand, water below, and exactly one sun. The shore can sit at one of three heights, and no height is the right one beforehand. The group has to end with one picture.</p>
     </article>
     <article>
-      <h3>Bayesian agents</h3>
-      <p>A language model reads the messages and chooses the cells. The agent's belief about the layout is kept as numbers in code: each painter's reported work counts once, and the belief moves toward what the counted evidence supports at a set pace. The three groups differ only in the weight given to what neighbours report: full, half or none.</p>
+      <h3>The divided start</h3>
+      <p>Three stretches of shore are painted before the first turn, each in the view of one agent only. Two agents at the edges see the high shore. One agent inside the canvas sees the low shore, and its messages reach more neighbours than theirs do.</p>
     </article>
     <article>
-      <h3>Prompted agents</h3>
-      <p>One language-model call a turn decides what to paint, what to say and whether to move. No belief is kept outside the model. The two groups differ by one sentence of instruction: use what the other painters say, or disregard it.</p>
+      <h3>The groups</h3>
+      <p>Three Bayesian groups differ only in the weight given to what neighbours report: full, half or none. Two prompted groups differ by one sentence: use what the other painters say, or disregard it.</p>
     </article>
   </div>
   <p class="caveat">A turn fails, and nothing is painted, when the model's reply cannot be used or breaks the canvas's rules, for example by listing more than 16 cells or a cell out of reach. Failed turns are shown and counted. The earlier <a href="demo.html">demonstration scenarios</a>, with rule-following agents and no language model, are kept on their own page.</p>

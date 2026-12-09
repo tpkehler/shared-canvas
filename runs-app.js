@@ -6,34 +6,74 @@
   const runs = DATA.runs;
   const $ = (id) => document.getElementById(id);
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const SERIES = ["#0b6fa4", "#b45309", "#6b7280", "#7c3aed", "#0f766e"];
+  const SERIES = ["#0b6fa4", "#b45309"];
   const LAYOUT = ["--l0", "--l1", "--l2"];
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const byId = Object.fromEntries(runs.map((r, i) => [r.id, i]));
 
-  let chosen = 0;
+  /* The comparisons offered, each a pair of groups, what to look for, and what was predicted before the runs. */
+  const PAIRS = [
+    { ids: ["counted", "not-counted"], name: "Does counting what neighbours say matter?",
+      look: "Both groups are Bayesian agents and hear the same kind of messages. On the left each report moves the listener's belief; on the right it is read and given no weight. Watch the belief bar: does the left group come to one shore while the right group stays divided?",
+      predicted: "Predicted beforehand: the counting group settles on the high shore, which two agents saw against one; the group that does not count stays split, with both shores still on the canvas at the end." },
+    { ids: ["counted", "partly-counted"], name: "Full weight or half?",
+      look: "The same Bayesian agents, giving a neighbour's report full weight on the left and half on the right. Watch how many rounds each takes to come to one shore, and how much gets painted over on the way.",
+      predicted: "Predicted beforehand: half weight ends on the same shore as full weight, no sooner and with no less repainting." },
+    { ids: ["told-to-use", "told-to-disregard"], name: "Does one sentence of instruction do the same job?",
+      look: "Both groups are prompted agents. The only difference is one sentence: take what the other painters say into account, or disregard it. There is no belief bar, because nothing outside the language model holds one. Watch the paint: do the two groups behave differently at all?",
+      predicted: "Predicted beforehand: the two prompted groups do not differ reliably in the shore they take or in when they settle." },
+    { ids: ["counted", "told-to-use"], name: "Belief in code or belief in the prompt?",
+      look: "Bayesian agents that count messages, beside prompted agents told to use them. Watch what you can and cannot see: on the left, each agent's belief and what it counted; on the right, only paint and words. Then compare the paint.",
+      predicted: "Predicted beforehand for the Bayesian group: it settles on the high shore. For the prompted group no direction was predicted: whether it follows the two agents that saw the high shore or the one that more neighbours hear is the open question." },
+  ].filter((p) => p.ids.every((id) => id in byId));
+
+  let pair = 0;
+  let chosen = byId[PAIRS[0].ids[0]];
   let step = 0;             // actions played so far, the same for all groups
   let playing = false;
   let last = 0, owed = 0;
   let pulses = [];
-  const total = Math.max(...runs.map((r) => r.steps.length));
+  let total = 0;
+  const shown = () => PAIRS[pair].ids.map((id) => byId[id]);
 
   function rgb(hex) {
     const n = parseInt(hex.slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
 
+  function put(state, x, y, colour) {
+    const i = y * state.run.width + x;
+    state.grid[i] = colour;
+    state.image.data.set(state.palette[colour], i * 4);
+    state.image.data[i * 4 + 3] = 255;
+  }
+
   function reset(state) {
     const run = state.run;
     state.grid.fill(0);
     state.image.data.fill(255);
+    for (const [x, y, colour] of run.seeded) put(state, x, y, colour);
     state.belief = Object.fromEntries(run.agents.map((a) => [a.name, a.belief]));
     state.pos = Object.fromEntries(run.agents.map((a) => [a.name, a.at.slice()]));
-    state.failed = 0; state.moves = 0; state.at = 0;
+    state.failed = 0; state.at = 0;
+  }
+
+  /* The stretches painted before the first turn, as boxes, each with the layout whose shore row it ends on. */
+  function stretches(run) {
+    const boxes = [];
+    const cells = run.seeded.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (const [x, y] of cells) {
+      const b = boxes.find((q) => x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1);
+      if (b) { b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); }
+      else boxes.push({ x0: x, x1: x, y0: y, y1: y });
+    }
+    for (const b of boxes) b.layout = run.shore_rows.indexOf(b.y1);
+    return boxes;
   }
 
   function fresh(run) {
     const state = {
-      run, palette: run.palette.map(rgb),
+      run, palette: run.palette.map(rgb), boxes: stretches(run),
       grid: new Uint8Array(run.width * run.height),
       image: new ImageData(run.width, run.height),
     };
@@ -51,14 +91,9 @@
     if (to < state.at) reset(state);
     for (let k = state.at; k < to; k++) {
       const s = run.steps[k];
-      for (const [x, y, colour] of s.writes) {
-        const i = y * run.width + x;
-        state.grid[i] = colour;
-        state.image.data.set(state.palette[colour], i * 4);
-        state.image.data[i * 4 + 3] = 255;
-      }
+      for (const [x, y, colour] of s.writes) put(state, x, y, colour);
       if (s.belief) state.belief[s.agent] = s.belief;
-      if (s.move) { state.pos[s.agent] = s.move.slice(); state.moves++; }
+      if (s.move) state.pos[s.agent] = s.move.slice();
       if (s.failed) state.failed++;
     }
     state.at = to;
@@ -67,40 +102,86 @@
 
   const states = runs.map(fresh);
 
+  /* How many agents favour each layout now, from the beliefs as they stand: an agent counts for a layout only
+     when it is strictly its most probable one. Bayesian groups only. */
+  function favouring(state) {
+    const count = state.run.layouts.map(() => 0);
+    for (const a of state.run.agents) {
+      const b = state.belief[a.name];
+      if (!b) return null;
+      const top = Math.max(...b);
+      const best = b.map((v, i) => [v, i]).filter(([v]) => Math.abs(v - top) < 1e-9);
+      if (best.length === 1) count[best[0][1]]++;
+    }
+    return count;
+  }
+
+  function bar(counts, n) {
+    const none = n - counts.reduce((a, b) => a + b, 0);
+    const parts = counts.map((c, i) => (c ? `<i style="flex:${c};background:var(${LAYOUT[i]})">${c}</i>` : ""));
+    if (none) parts.push(`<i class="none" style="flex:${none}">${none}</i>`);
+    return parts.join("");
+  }
+
   /* ---------- building the page ---------- */
 
   function build() {
     $("updated").textContent = "Last updated " + DATA.updated + ". Reload the page for newer rounds.";
+    const tabs = $("pairs");
+    PAIRS.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.textContent = p.name;
+      b.setAttribute("role", "tab");
+      b.addEventListener("click", () => { pair = i; chosen = shown()[0]; choosePair(); draw(true); overlay(performance.now()); });
+      tabs.appendChild(b);
+    });
+    $("legend").innerHTML = runs[0].layouts
+      .map((name, c) => `<span><i style="background:var(${LAYOUT[c]})"></i>${esc(name)}</span>`).join("") +
+      `<span><i class="none"></i>neither, or no shore painted</span>`;
+    choosePair();
+  }
+
+  function choosePair() {
+    const p = PAIRS[pair];
+    [...$("pairs").children].forEach((b, i) => b.setAttribute("aria-selected", String(i === pair)));
+    $("pair-look").textContent = p.look;
+    $("pair-predicted").textContent = p.predicted;
+    total = Math.max(...shown().map((i) => runs[i].steps.length));
+    if (step > total) step = total;
+    $("scrub").max = total;
     const cards = $("cards");
-    runs.forEach((run, i) => {
+    cards.innerHTML = "";
+    shown().forEach((i, slot) => {
+      const run = runs[i], bayes = run.kind === "bayesian";
       const b = document.createElement("button");
       b.className = "card";
+      b.dataset.run = i;
       b.innerHTML =
-        `<h3><span class="dot" style="background:${SERIES[i]}"></span>${esc(run.title)}</h3>` +
-        `<canvas width="${run.width * 4}" height="${run.height * 4}" aria-label="Canvas: ${esc(run.title)}"></canvas>` +
-        `<div class="stats four"><div><b data-k="fit">–</b>fit one layout</div><div><b data-k="suns">–</b>suns</div>` +
-        `<div><b data-k="failed">0</b>failed turns</div><div><b data-k="moves">0</b>moves</div></div>` +
+        `<h3><span class="dot" style="background:${SERIES[slot]}"></span>${esc(run.title)}</h3>` +
+        `<canvas width="${run.width * 6}" height="${run.height * 6}" aria-label="Canvas: ${esc(run.title)}"></canvas>` +
+        `<div class="meter"><span>Painting toward, last full round</span><div class="split" data-k="painting"></div></div>` +
+        `<div class="meter"><span>Believing in</span>` +
+        (bayes ? `<div class="split" data-k="believing"></div>`
+               : `<div class="split unseen">cannot be observed: the belief is inside the language model</div>`) + `</div>` +
+        `<div class="stats four"><div><b data-k="left">–</b>seeded cells left, high / low</div><div><b data-k="repainted">–</b>cells painted over</div>` +
+        `<div><b data-k="suns">–</b>suns</div><div><b data-k="failed">0</b>failed turns</div></div>` +
         `<p class="progress" data-k="progress"></p>`;
       b.addEventListener("click", () => { chosen = i; pick(); draw(true); overlay(performance.now()); });
       cards.appendChild(b);
     });
-    $("legend").innerHTML = runs[0].layouts
-      .map((name, c) => `<span><i style="background:var(${LAYOUT[c]})"></i>${esc(name)}</span>`).join("");
-    $("scrub").max = total;
     pick();
   }
 
   function pick() {
     const run = runs[chosen];
-    [...$("cards").children].forEach((c, i) => c.setAttribute("aria-pressed", String(i === chosen)));
+    [...$("cards").children].forEach((c) => c.setAttribute("aria-pressed", String(Number(c.dataset.run) === chosen)));
     $("h-detail").textContent = "Inside one group: " + run.title;
-    $("detail-summary").textContent = run.summary;
+    $("detail-summary").textContent = run.summary + " Click the other canvas above to look inside that group.";
     const bayes = run.kind === "bayesian";
     $("h-beliefs").textContent = bayes ? "What each agent believes" : "Where each agent stands";
     $("beliefs-note").textContent = bayes
-      ? "One box per agent, in the order they started. Three bars: how strongly it favours each shore height. The numbers are where it stands now."
-      : "One box per agent, in the order they started, with where it stands now. These agents keep no belief outside the language model, so there are no bars to show.";
-    $("legend").style.display = bayes ? "" : "none";
+      ? "One box per agent, in the order they started. Three bars: how strongly it believes in each shore height, as its code holds it now."
+      : "One box per agent, in the order they started, with where it stands now. A prompted agent keeps no belief outside the language model, so there are no bars to show.";
     const grid = $("beliefs");
     grid.innerHTML = "";
     [...run.agents].sort((a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0]).forEach((a) => {
@@ -134,8 +215,19 @@
     tickerAt = upTo - 1;
   }
 
+  /* What a Bayesian agent's code did with the statements it read this turn, in words. */
+  function reading(s) {
+    if (!s.read.length) return "It had no messages to read.";
+    const counted = s.read.filter((r) => r[1]).length;
+    const why = {};
+    for (const r of s.read) if (!r[1]) why[r[2] || "no reason recorded"] = (why[r[2] || "no reason recorded"] || 0) + 1;
+    const rest = Object.entries(why).map(([k, n]) => `${n} ${k}`).join("; ");
+    return `It read ${s.read.length} statement${s.read.length === 1 ? "" : "s"} from neighbours and counted ${counted}.` +
+      (rest ? ` Not counted: ${rest}.` : "");
+  }
+
   function acting(state) {
-    const run = state.run, box = $("acting");
+    const run = state.run, box = $("acting"), bayes = run.kind === "bayesian";
     if (state.at === 0) { box.innerHTML = "<p>Nothing has happened yet.</p>"; return; }
     const s = run.steps[state.at - 1];
     const lines = [`<p><b>${s.agent}</b> at (${s.at[0]}, ${s.at[1]})</p>`];
@@ -146,9 +238,19 @@
       if (s.unchanged) did.push(`repainted ${s.unchanged} that were already that colour`);
       did.push(s.move ? `moved to (${s.move[0]}, ${s.move[1]})` : "stayed where it was");
       lines.push(`<p>It ${did.join(", ")}.</p>`);
-      lines.push(`<p>${run.kind === "bayesian" ? "Its code was" : "Its stated reason:"} ${esc(s.why)}</p>`);
+      lines.push(`<p>${bayes ? "Its code was" : "Its stated reason:"} ${esc(s.why)}</p>`);
     }
+    if (bayes && s.read) lines.push(`<p class="trace">${esc(reading(s))}</p>`);
+    if (!bayes) lines.push(`<p class="trace">What it did with its neighbours' messages is not recorded anywhere. Its stated reason is all there is.</p>`);
     box.innerHTML = lines.join("");
+  }
+
+  function outlines(g, state, u, width) {
+    g.lineWidth = width;
+    for (const b of state.boxes) {
+      g.strokeStyle = b.layout >= 0 ? css(LAYOUT[b.layout]) : css("--muted");
+      g.strokeRect(b.x0 * u - 1, b.y0 * u - 1, (b.x1 - b.x0 + 1) * u + 2, (b.y1 - b.y0 + 1) * u + 2);
+    }
   }
 
   function overlay(now) {
@@ -161,6 +263,7 @@
       g.fillStyle = css(LAYOUT[c]);
       g.fillRect(0, row * u - 2, 14, 4);
     });
+    outlines(g, state, u, 2);
     const active = state.at > 0 && step <= run.steps.length ? run.steps[state.at - 1] : null;
     for (const a of run.agents) {
       const p = state.pos[a.name];
@@ -215,7 +318,8 @@
     const g = c.getContext("2d");
     const W = c.width, H = c.height, L = 40, R = 12, T = 10, B = 26;
     g.clearRect(0, 0, W, H);
-    const n = runs[0].agents.length, rounds = runs[0].rounds_planned;
+    const n = runs[0].agents.length;
+    const rounds = Math.max(2, Math.ceil(total / n));
     const X = (r) => L + (r / rounds) * (W - L - R);
     const Y = (v) => T + (1 - v) * (H - T - B);
     g.font = "12px ui-sans-serif, system-ui, sans-serif";
@@ -224,15 +328,18 @@
       g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke();
       g.textAlign = "right"; g.fillText(Math.round(v * 100) + "%", L - 6, Y(v) + 4);
     }
-    for (const r of [1, 4, 8, 12, 16]) {
+    const every = rounds > 8 ? 4 : 1;
+    for (let r = 1; r <= rounds; r++) {
+      if (r !== 1 && r !== rounds && r % every) continue;
       g.textAlign = r === rounds ? "right" : "center";
       g.fillText("round " + r, X(r), H - 8);
     }
     const now = step / n;
-    runs.forEach((run, i) => {
-      const pts = run.rounds.map((r, k) => [k + 1, r.fit]).filter(([r]) => r <= now + 1e-9);
+    shown().forEach((i, slot) => {
+      const run = runs[i];
+      const pts = run.rounds.map((r, k) => [k + 1, r.fit]).filter(([r, v]) => r <= now + 1e-9 && v !== null);
       if (!pts.length) return;
-      g.strokeStyle = SERIES[i]; g.fillStyle = SERIES[i];
+      g.strokeStyle = SERIES[slot]; g.fillStyle = SERIES[slot];
       g.lineWidth = i === chosen ? 3.5 : 2;
       g.globalAlpha = i === chosen ? 1 : 0.7;
       g.beginPath();
@@ -245,28 +352,30 @@
   }
 
   function draw(force) {
-    const cards = [...$("cards").children];
-    states.forEach((state, i) => {
-      const run = state.run, n = run.agents.length;
+    for (const card of $("cards").children) {
+      const state = states[Number(card.dataset.run)], run = state.run, n = run.agents.length;
       if (state.at !== Math.min(step, run.steps.length) || force) advance(state, step);
-      const cv = cards[i].querySelector("canvas");
+      const cv = card.querySelector("canvas");
       const g = cv.getContext("2d");
       g.imageSmoothingEnabled = false;
       g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
       g.drawImage(state.buffer, 0, 0, cv.width, cv.height);
+      outlines(g, state, cv.width / run.width, 1.5);
       const done = Math.floor(state.at / n);
       const r = done > 0 ? run.rounds[done - 1] : null;
-      const set = (k, v) => (cards[i].querySelector(`[data-k="${k}"]`).textContent = v);
-      set("fit", r ? Math.round(r.fit * 100) + "%" : "–");
-      set("suns", r ? r.suns : "–");
-      set("failed", state.failed);
-      set("moves", state.moves);
-      const short = run.rounds.length < run.rounds_planned;
-      const ended = step >= run.steps.length;
-      cards[i].classList.toggle("waiting", short && ended && step > run.steps.length);
-      set("progress", short ? `Still running: ${run.rounds.length} of ${run.rounds_planned} rounds recorded` : "");
-    });
+      const q = (k) => card.querySelector(`[data-k="${k}"]`);
+      q("painting").innerHTML = r ? bar(r.painting, n) : `<i class="none" style="flex:1">no full round yet</i>`;
+      if (q("believing")) q("believing").innerHTML = bar(favouring(state), n);
+      const hi = r ? r.seed_left[0] : null, lo = r ? r.seed_left[r.seed_left.length - 1] : null;
+      q("left").textContent = r ? `${hi} / ${lo}` : "–";
+      q("repainted").textContent = r ? r.repainted : "–";
+      q("suns").textContent = r ? r.suns : "–";
+      q("failed").textContent = state.failed;
+      card.classList.toggle("waiting", step > run.steps.length);
+      q("progress").textContent = `${run.rounds.length} round${run.rounds.length === 1 ? "" : "s"} recorded`;
+    }
     const state = states[chosen], run = state.run;
+    if (state.at !== Math.min(step, run.steps.length) || force) advance(state, step);
     const big = $("big").getContext("2d");
     big.imageSmoothingEnabled = false;
     big.fillStyle = "#fff"; big.fillRect(0, 0, 640, 640);
@@ -281,10 +390,10 @@
     acting(state);
     ticker(run, step);
     chart();
-    const n = run.agents.length, planned = run.rounds_planned;
-    const round = Math.min(planned, Math.floor((step - 1) / n) + 1);
-    $("clock").textContent = step === 0 ? "Before the first action"
-      : step >= total ? `End of what is recorded (round ${Math.ceil(total / n)} of ${planned})` : `Round ${round} of ${planned}`;
+    const n = run.agents.length, recorded = Math.ceil(total / n);
+    const round = Math.min(recorded, Math.floor((step - 1) / n) + 1);
+    $("clock").textContent = step === 0 ? "Before the first turn"
+      : step >= total ? `End of what is recorded (round ${recorded})` : `Round ${round} of ${recorded} recorded`;
     $("scrub").value = step;
   }
 
