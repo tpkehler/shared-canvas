@@ -116,11 +116,17 @@
     return count;
   }
 
-  function bar(counts, n) {
-    const none = n - counts.reduce((a, b) => a + b, 0);
-    const parts = counts.map((c, i) => (c ? `<i style="flex:${c};background:var(${LAYOUT[i]})">${c}</i>` : ""));
-    if (none) parts.push(`<i class="none" style="flex:${none}">${none}</i>`);
-    return parts.join("");
+  /* A bar of agents by side. Each part is [layouts, count]: one layout is a plain colour, two layouts (paint that
+     fits both equally and rules the third out) is striped in both colours, and no layout is grey. */
+  function bar(parts) {
+    const order = (p) => (p[0].length ? p[0][0] * 10 + p[0].length : 99);
+    return parts.filter((p) => p[1]).sort((a, b) => order(a) - order(b)).map(([which, c]) => {
+      if (!which.length) return `<i class="none" style="flex:${c}" title="fits every shore, or no shore painted">${c}</i>`;
+      const cols = which.map((i) => `var(${LAYOUT[i]})`);
+      const bg = cols.length === 1 ? cols[0]
+        : `repeating-linear-gradient(135deg, ${cols.map((col, k) => `${col} ${k * 7}px ${(k + 1) * 7}px`).join(", ")})`;
+      return `<i style="flex:${c};background:${bg}" title="${esc(which.map((i) => runs[0].layouts[i]).join(" or "))}">${c}</i>`;
+    }).join("");
   }
 
   /* ---------- building the page ---------- */
@@ -137,7 +143,8 @@
     });
     $("legend").innerHTML = runs[0].layouts
       .map((name, c) => `<span><i style="background:var(${LAYOUT[c]})"></i>${esc(name)}</span>`).join("") +
-      `<span><i class="none"></i>neither, or no shore painted</span>`;
+      `<span><i style="background:repeating-linear-gradient(135deg, var(--l0) 0 4px, var(--l1) 4px 8px)"></i>stripes: fits two shores equally</span>` +
+      `<span><i class="none"></i>fits every shore, or none</span>`;
     choosePair();
   }
 
@@ -159,7 +166,7 @@
       b.innerHTML =
         `<h3><span class="dot" style="background:${SERIES[slot]}"></span>${esc(run.title)}</h3>` +
         `<canvas width="${run.width * 6}" height="${run.height * 6}" aria-label="Canvas: ${esc(run.title)}"></canvas>` +
-        `<div class="meter"><span>Painting toward, last full round</span><div class="split" data-k="painting"></div></div>` +
+        `<div class="meter"><span>What each agent's paint fits, last full round</span><div class="split" data-k="painting"></div></div>` +
         `<div class="meter"><span>Believing in</span>` +
         (bayes ? `<div class="split" data-k="believing"></div>`
                : `<div class="split unseen">cannot be observed: the belief is inside the language model</div>`) + `</div>` +
@@ -364,8 +371,11 @@
       const done = Math.floor(state.at / n);
       const r = done > 0 ? run.rounds[done - 1] : null;
       const q = (k) => card.querySelector(`[data-k="${k}"]`);
-      q("painting").innerHTML = r ? bar(r.painting, n) : `<i class="none" style="flex:1">no full round yet</i>`;
-      if (q("believing")) q("believing").innerHTML = bar(favouring(state), n);
+      q("painting").innerHTML = r ? bar(r.painting) : `<i class="none" style="flex:1">no full round yet</i>`;
+      if (q("believing")) {
+        const f = favouring(state);
+        q("believing").innerHTML = bar(f.map((c, i) => [[i], c]).concat([[[], n - f.reduce((a, b) => a + b, 0)]]));
+      }
       const hi = r ? r.seed_left[0] : null, lo = r ? r.seed_left[r.seed_left.length - 1] : null;
       q("left").textContent = r ? `${hi} / ${lo}` : "–";
       q("repainted").textContent = r ? r.repainted : "–";
