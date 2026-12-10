@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared Canvas: experiments</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <p class="kicker">Shared Canvas · <a href="index.html">the divided start</a></p>
+  <h1>Experiments</h1>
+  <p class="lede">Experiments composed on the builder page and then run: the same sixteen agents and canvas, with the picture, the start, the reach of messages and the kinds of agent chosen by the person who asked.</p>
+  <p class="caveat"><strong>Test runs, not results.</strong> Each is one group of each kind, run once. <a href="build.html">Build an experiment</a> to ask for one.</p>
+</header>
+<main>
+  <div id="gallery" class="gallery"></div>
+</main>
+<footer><p>Shared Canvas.</p></footer>
+<script src="experiments/index.js"></script>
+<script>
+(function () {
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const list = window.EXPERIMENTS || [];
+  const box = document.getElementById("gallery");
+  if (!list.length) { box.outerHTML = '<p class="note">No experiment has been run yet.</p>'; return; }
+  box.innerHTML = list.map((e) => {
+    const reach = e.reaches === "nobody" ? "nobody" : e.reaches === "everyone" ? "every other agent" : `agents within ${e.radius} cells`;
+    return `<a class="item" href="experiment.html?x=${encodeURIComponent(e.slug)}"><h3>${esc(e.title)}</h3>` +
+      `<p>${e.shores.length} possible pictures; ${e.strips.length ? esc(e.strips.join(", ")) : "water only"}; ${e.sun ? "one sun" : "no sun"}; ` +
+      `${e.seeded ? e.seeded + " stretch" + (e.seeded === 1 ? "" : "es") + " painted at the start" : "a blank start"}; messages reach ${reach}.</p>` +
+      `<p>${e.groups.map(([t, n]) => `${esc(t)} (${n} of ${e.rounds_asked} rounds)`).join("; ")}</p>` +
+      `<p>Updated ${esc(e.updated)}</p></a>`;
+  }).join("");
+})();
+</script>
+</body>
+</html>

@@ -7,12 +7,30 @@
   const $ = (id) => document.getElementById(id);
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const SERIES = ["#0b6fa4", "#b45309"];
-  const LAYOUT = ["--l0", "--l1", "--l2"];
+  const LAYOUT = ["--l0", "--l1", "--l2", "--l3", "--l4", "--l5"];
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const byId = Object.fromEntries(runs.map((r, i) => [r.id, i]));
 
+  /* For an experiment composed on the builder page: every two of its groups side by side, a Bayesian group beside a
+     prompted group first. Nothing was predicted for these, and the page says so. */
+  function composedPairs() {
+    const out = [];
+    const short = (r) => r.title.replace(" agents: ", ", ");
+    for (let i = 0; i < runs.length; i++) for (let j = i + 1; j < runs.length; j++) {
+      const a = runs[i], b = runs[j];
+      out.push({ ids: [a.id, b.id], mixed: a.kind !== b.kind, name: `${short(a)} · ${short(b)}`,
+        look: `Two groups on the same canvas, start and task. Left: ${a.title}. ${a.summary} Right: ${b.title}. ${b.summary} ` +
+          "Watch the line under each canvas, which says whether the group has one picture.",
+        predicted: "No prediction was written for this experiment before it ran." });
+    }
+    out.sort((p, q) => Number(q.mixed) - Number(p.mixed));
+    if (!out.length) out.push({ ids: [runs[0].id], name: short(runs[0]), look: `${runs[0].title}. ${runs[0].summary}`,
+      predicted: "No prediction was written for this experiment before it ran." });
+    return out;
+  }
+
   /* The comparisons offered, each a pair of groups, what to look for, and what was predicted before the runs. */
-  const PAIRS = [
+  const PAIRS = DATA.experiment ? composedPairs() : [
     { ids: ["counted", "told-to-use"], name: "Same task, two kinds of agent: use what neighbours say",
       look: "Both groups have the same canvas, the same divided start, the same language model and the same task, and both are to use what their neighbours say. On the left, Bayesian agents: code keeps each agent's belief and counts each report. On the right, prompted agents: one instruction, and the language model does the rest. Watch the line under each canvas, which says whether the group has one picture, and notice what you can see on each side: belief and what was counted on the left, only paint and words on the right.",
       predicted: "Predicted beforehand for the Bayesian group: it settles on the high shore, which two agents saw against one. For the prompted group no direction was predicted: whether it settles at all, and on which shore, was the open question." },
@@ -134,7 +152,29 @@
 
   /* ---------- building the page ---------- */
 
+  /* What was asked for, in words, from the description the experiment was composed from. */
+  function asked() {
+    const e = DATA.experiment, sp = e.spec;
+    document.title = "Shared Canvas: " + e.title;
+    $("x-title").textContent = e.title;
+    const sides = {};
+    sp.seeded.forEach((t) => (sides[t.shore] = (sides[t.shore] || 0) + 1));
+    const start = sp.seeded.length
+      ? Object.entries(sides).map(([r, n]) => `${n} agent${n === 1 ? "" : "s"} start${n === 1 ? "s" : ""} with the shore at row ${r} in view`).join("; ")
+      : "a blank canvas";
+    const reach = e.reaches === "nobody" ? "nobody: messages are written and reach no one"
+      : e.reaches === "everyone" ? "every other agent" : `agents within ${sp.radius} cells of the speaker`;
+    $("x-asked").innerHTML =
+      `<p><b>Picture:</b> ${sp.shores.length} possible pictures, with the shore at row ${sp.shores.join(", ")}; ` +
+      `${e.strips.length ? esc(e.strips.join(", ")) + " above the water" : "water only"}; ${sp.sun ? "one sun" : "no sun"}.</p>` +
+      `<p><b>Start:</b> ${esc(start)}.</p><p><b>Messages reach:</b> ${reach}.</p>` +
+      `<p><b>Groups:</b> ${runs.map((r) => esc(r.title)).join("; ")}` +
+      `${runs.length < e.groups.length ? ` (${e.groups.length - runs.length} more asked for, with no round recorded yet)` : ""}. <b>Rounds asked for:</b> ${sp.rounds}.</p>` +
+      `<p><a href="build.html#${encodeURIComponent(e.code)}">Open these choices in the builder</a> to change them and ask for another run.</p>`;
+  }
+
   function build() {
+    if (DATA.experiment) asked();
     $("updated").textContent = "Last updated " + DATA.updated + ". Reload the page for newer rounds.";
     const tabs = $("pairs");
     PAIRS.forEach((p, i) => {
@@ -173,7 +213,7 @@
         `<div class="meter"><span>Believing in</span>` +
         (bayes ? `<div class="split" data-k="believing"></div>`
                : `<div class="split unseen">cannot be observed: the belief is inside the language model</div>`) + `</div>` +
-        `<div class="stats four"><div><b data-k="left">–</b>seeded cells left, high / low</div><div><b data-k="repainted">–</b>cells painted over</div>` +
+        `<div class="stats four"><div><b data-k="left">–</b>${DATA.experiment ? "seeded cells left, each seeded shore" : "seeded cells left, high / low"}</div><div><b data-k="repainted">–</b>cells painted over</div>` +
         `<div><b data-k="suns">–</b>suns</div><div><b data-k="failed">0</b>failed turns</div></div>` +
         `<p class="verdict" data-k="verdict"></p>` +
         `<p class="progress" data-k="progress"></p>`;
@@ -191,7 +231,7 @@
     const bayes = run.kind === "bayesian";
     $("h-beliefs").textContent = bayes ? "What each agent believes" : "Where each agent stands";
     $("beliefs-note").textContent = bayes
-      ? "One box per agent, in the order they started. Three bars: how strongly it believes in each shore height, as its code holds it now."
+      ? `One box per agent, in the order they started. ${run.layouts.length} bars: how strongly it believes in each shore height, as its code holds it now.`
       : "One box per agent, in the order they started, with where it stands now. A prompted agent keeps no belief outside the language model, so there are no bars to show.";
     const grid = $("beliefs");
     grid.innerHTML = "";
@@ -199,7 +239,7 @@
       const d = document.createElement("div");
       d.className = "agent" + (bayes ? "" : " none");
       d.dataset.name = a.name;
-      d.innerHTML = `<div class="name"><span>${a.name}</span><span class="where"></span></div><div class="bars"><i></i><i></i><i></i></div>`;
+      d.innerHTML = `<div class="name"><span>${a.name}</span><span class="where"></span></div><div class="bars">${run.layouts.map(() => "<i></i>").join("")}</div>`;
       grid.appendChild(d);
     });
     $("ticker").innerHTML = "";
@@ -380,8 +420,8 @@
         const f = favouring(state);
         q("believing").innerHTML = bar(f.map((c, i) => [[i], c]).concat([[[], n - f.reduce((a, b) => a + b, 0)]]));
       }
-      const hi = r ? r.seed_left[0] : null, lo = r ? r.seed_left[r.seed_left.length - 1] : null;
-      q("left").textContent = r ? `${hi} / ${lo}` : "–";
+      const left = r ? r.seed_left.filter((v) => v !== null && v !== undefined) : [];
+      q("left").textContent = !r ? "–" : left.length ? left.join(" / ") : "none seeded";
       q("repainted").textContent = r ? r.repainted : "–";
       q("suns").textContent = r ? r.suns : "–";
       q("failed").textContent = state.failed;

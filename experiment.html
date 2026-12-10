@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared Canvas: an experiment</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <p class="kicker">Shared Canvas · <a href="experiments.html">experiments</a> · <a href="build.html">build one</a></p>
+  <h1 id="x-title">Loading the experiment…</h1>
+  <p class="caveat"><strong>A test run, not a result.</strong> This is one group of each kind, run once on an experiment someone composed on the <a href="build.html">builder page</a>. Nothing here supports a conclusion about which kind of agent does better.</p>
+  <p id="updated" class="updated"></p>
+</header>
+
+<main>
+<section aria-labelledby="h-asked">
+  <h2 id="h-asked">What was asked for</h2>
+  <div id="x-asked" class="asked"></div>
+  <p class="note" style="margin-top:12px">Under each canvas, the first bar counts the agents by the shore their paint fitted best in the last full round, and the second by the shore they believe in. The second exists only for Bayesian agents, whose belief is a set of numbers in code. The line below says when a group has one picture: one shore, exactly one of each one-off object, and no cell from the start left that contradicts it, from that round to the last.</p>
+</section>
+
+<section aria-labelledby="h-compare">
+  <h2 id="h-compare">Choose a comparison</h2>
+  <p class="note">Each comparison puts two of this experiment's groups side by side, a Bayesian group beside a prompted group first.</p>
+  <div id="pairs" class="pairs" role="tablist" aria-label="Comparisons"></div>
+  <div class="ask">
+    <p id="pair-look"></p>
+    <p id="pair-predicted" class="predicted"></p>
+  </div>
+</section>
+
+<section class="controls" aria-label="Playback">
+  <div class="row">
+    <button id="play" class="primary" aria-pressed="false">Play</button>
+    <button id="restart">Restart</button>
+    <label class="speed">Speed
+      <select id="speed">
+        <option value="3">Slow</option>
+        <option value="8" selected>Normal</option>
+        <option value="32">Fast</option>
+      </select>
+    </label>
+    <span id="clock" class="clock" aria-live="off"></span>
+  </div>
+  <input id="scrub" type="range" min="0" max="256" value="0" step="1" aria-label="Position in the run">
+</section>
+
+<section aria-label="The two groups compared">
+  <div id="legend" class="legend wide"></div>
+  <div id="cards" class="cards two"></div>
+</section>
+
+<section class="detail" aria-labelledby="h-detail">
+  <h2 id="h-detail">Inside one group</h2>
+  <p id="detail-summary" class="note"></p>
+  <div class="detail-grid">
+    <figure class="stage">
+      <div class="stage-wrap">
+        <canvas id="big" width="640" height="640" aria-label="The shared canvas of the chosen group"></canvas>
+        <canvas id="overlay" width="640" height="640" aria-hidden="true"></canvas>
+      </div>
+      <figcaption>
+        Dots are the agents, where they stand now. The dashed square is what the acting agent can see and reach.
+        Lines show a message reaching its neighbours. Coloured outlines mark the stretches painted before the first turn, and ticks at the left edge mark the three shore heights the agents choose between.
+      </figcaption>
+    </figure>
+    <div class="side">
+      <h3>The agent acting now</h3>
+      <div id="acting" class="acting" aria-live="off"></div>
+      <h3 id="h-beliefs">What each agent believes</h3>
+      <p id="beliefs-note" class="note small"></p>
+      <div id="beliefs" class="beliefs"></div>
+      <h3>Painted cells that fit one shore height</h3>
+      <canvas id="chart" width="560" height="200" aria-label="Share of painted cells that fit the best-fitting layout, by round, for the two groups compared"></canvas>
+      <h3>Messages</h3>
+      <ol id="ticker" class="ticker" aria-live="off"></ol>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>Shared Canvas. Every cell, move, message and belief shown is replayed from the runs' own logs.</p>
+</footer>
+
+<script>
+/* Loads the data of the experiment named in the address, then the player. */
+(function () {
+  const name = new URLSearchParams(location.search).get("x") || "";
+  const fail = () => { document.getElementById("x-title").textContent = "There is no experiment by that name"; };
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(name)) { fail(); return; }
+  const data = document.createElement("script");
+  data.src = "experiments/" + name + ".js";
+  data.onerror = fail;
+  data.onload = () => { const app = document.createElement("script"); app.src = "runs-app.js"; document.body.appendChild(app); };
+  document.body.appendChild(data);
+})();
+</script>
+</body>
+</html>

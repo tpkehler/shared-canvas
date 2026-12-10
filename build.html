@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared Canvas: build an experiment</title>
+<meta name="description" content="Compose your own Shared Canvas experiment: how complex the picture is, how the canvas starts, how far messages reach, and which kinds of agent take part.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <p class="kicker">Shared Canvas · <a href="index.html">the divided start</a> · <a href="experiments.html">experiments</a></p>
+  <h1>Build an experiment</h1>
+  <p class="lede">Choose what the sixteen agents are to paint, how the canvas starts, how far their messages reach and which kinds of agent take part. The page checks that the experiment can run and gives you a request code.</p>
+  <p class="caveat"><strong>Nothing runs from this page.</strong> A run makes hundreds of language-model calls and takes hours, so runs are started by hand. Send your request code to the person who invited you; when the run is made it appears under <a href="experiments.html">experiments</a> as a replay.</p>
+</header>
+
+<main>
+<div class="build-grid">
+  <form id="form" class="build-form" autocomplete="off" onsubmit="return false">
+    <section>
+      <h2>1. Name</h2>
+      <label class="field">A short title for the gallery
+        <input id="title" type="text" placeholder="for example: five shores, everyone hears everyone">
+      </label>
+    </section>
+
+    <section>
+      <h2>2. The picture</h2>
+      <p class="note small">The agents must end with one picture: strips of shore, water below, and one sun. Each row you list for the shore is one possible picture; the group has to settle on one. More shores and more strips make a harder task.</p>
+      <h3>Where the shore may be</h3>
+      <div id="shores" class="chips"></div>
+      <button type="button" id="add-shore">Add a possible shore</button>
+      <h3>Strips above the water, top first</h3>
+      <div id="strips" class="checks"></div>
+      <h3>One-off object</h3>
+      <label class="check"><input id="sun" type="checkbox"> Exactly one sun, somewhere in the top rows</label>
+    </section>
+
+    <section>
+      <h2>3. The start</h2>
+      <p class="note small">Stretches of shore painted before the first turn, each in the view of one agent only. Give different agents different shores to start the group divided, or none for a blank canvas.</p>
+      <div id="seeded"></div>
+      <button type="button" id="add-stretch">Add a stretch</button>
+    </section>
+
+    <section>
+      <h2>4. Messages</h2>
+      <p class="note small">Each agent may send one message a turn. Choose who receives it.</p>
+      <label class="check"><input type="radio" name="reach" value="near"> Agents within <input id="radius" type="number" min="1" class="narrow"> cells of the speaker</label>
+      <label class="check"><input type="radio" name="reach" value="everyone"> Every other agent</label>
+      <label class="check"><input type="radio" name="reach" value="nobody"> Nobody: messages are written and reach no one</label>
+    </section>
+
+    <section>
+      <h2>5. The groups</h2>
+      <p class="note small">Each group is sixteen agents of one kind, run on the same canvas and start. Choose at least one of each kind to compare Bayesian with prompted agents.</p>
+      <div id="groups" class="checks"></div>
+    </section>
+
+    <section>
+      <h2>6. Length</h2>
+      <label class="field">Rounds (each agent takes one turn a round)
+        <input id="rounds" type="number" min="1" class="narrow">
+      </label>
+    </section>
+  </form>
+
+  <aside class="build-side">
+    <h2>The start, as the agents will find it</h2>
+    <canvas id="preview" width="640" height="640" aria-label="The canvas before the first turn"></canvas>
+    <p id="who" class="note small"></p>
+    <h3>The possible pictures</h3>
+    <div id="pictures" class="pictures"></div>
+    <h3>Your experiment</h3>
+    <div id="summary" class="summary"></div>
+    <div id="problems" class="problems" role="alert"></div>
+    <div id="request" hidden>
+      <h3>Request code</h3>
+      <textarea id="code" readonly rows="5" aria-label="Request code"></textarea>
+      <div class="row">
+        <button type="button" id="copy" class="primary">Copy the code</button>
+        <a id="link" href="#">A link that reopens these choices</a>
+      </div>
+    </div>
+  </aside>
+</div>
+</main>
+
+<footer>
+  <p>Shared Canvas. The builder checks an experiment the same way the program that runs it does; the program checks again before anything is run.</p>
+</footer>
+
+<script src="builder.js"></script>
+<script src="build.js"></script>
+</body>
+</html>
